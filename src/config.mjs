@@ -33,6 +33,7 @@ const KEYS = {
   contractLayers: 'array',
   shared: 'object',
   catalog: 'object',
+  phases: 'boolean',
 };
 // Rules only the full preset applies: they exist for large monorepos with several shared contracts.
 const FULL_ONLY = ['contractLayers', 'shared', 'catalog'];
@@ -88,6 +89,7 @@ export function resolveConfig(raw = {}) {
     contractLayers: raw.contractLayers ?? [],
     shared: raw.shared ?? null,
     catalog: raw.catalog ?? null,
+    phases: raw.phases ?? false,
   };
 }
 

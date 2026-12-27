@@ -6,7 +6,7 @@ import { parseArgs } from 'node:util';
 import { CONFIG_PATH, loadConfig, parseConfig, repoRoot, resolveConfig } from './config.mjs';
 import { ACTIVE, claimWinner, findConflicts, obstacles, pickNext } from './conflicts.mjs';
 import { AUTO, HUMAN, reviewGate } from './gate.mjs';
-import { fileAt, gh, issue, move, nativeStatuses, openTasks, phaseIssues, phases, prFiles, prLabels } from './github.mjs';
+import { fileAt, gh, issue, move, nativeStatuses, openTasks, phaseIssues, phases, prContext, prFiles } from './github.mjs';
 import { init } from './init.mjs';
 import { labelsFor } from './labels.mjs';
 import { currentWave, findPhase, gateLinks, waves } from './phases.mjs';
@@ -130,8 +130,8 @@ function gate(pr, base) {
   // Read the settings from the base branch, so a pull request can't loosen the rules that judge it.
   const text = base ? fileAt(CONFIG_PATH, base) : null;
   const config = text ? parseConfig(text) : base ? resolveConfig({}) : loadConfig();
-  const current = prLabels(pr);
-  const { label, reasons } = reviewGate(prFiles(pr), current, config);
+  const { labels: current, closing } = prContext(pr);
+  const { label, reasons } = reviewGate(prFiles(pr), current, config, closing);
   const other = label === HUMAN ? AUTO : HUMAN;
   const args = ['pr', 'edit', String(pr), '--add-label', label];
   if (current.includes(other)) args.push('--remove-label', other);

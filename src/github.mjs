@@ -114,7 +114,20 @@ export function prFiles(pr) {
   return gh('api', '--paginate', `repos/{owner}/{repo}/pulls/${pr}/files`, '--jq', '.[].filename').split('\n').filter(Boolean);
 }
 
-export const prLabels = (pr) => JSON.parse(gh('pr', 'view', String(pr), '--json', 'labels')).labels.map((l) => l.name);
+/** A pull request's labels, and the issues it closes with their labels. */
+export function prContext(pr) {
+  const { pullRequest } = graphql(
+    `query($owner: String!, $name: String!, $n: Int!) { repository(owner: $owner, name: $name) { pullRequest(number: $n) {
+      labels(first: 50) { nodes { name } }
+      closingIssuesReferences(first: 20) { nodes { number labels(first: 50) { nodes { name } } } } } } }`,
+    { n: pr },
+  ).repository;
+  if (!pullRequest) throw new Error(`#${pr} is not a pull request of this repository`);
+  return {
+    labels: pullRequest.labels.nodes.map((l) => l.name),
+    closing: pullRequest.closingIssuesReferences.nodes.map((i) => ({ number: i.number, labels: i.labels.nodes.map((l) => l.name) })),
+  };
+}
 
 /** A file's text at a git ref, or null when it doesn't exist there. */
 export function fileAt(path, ref) {

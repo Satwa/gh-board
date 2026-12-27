@@ -58,8 +58,8 @@ installed version.
 |---|---|
 | `gh board list` | open tasks by status, with claims, priorities, contracts and open blockers |
 | `gh board next` | the best task to claim now |
-| `gh board claim <n> <agent>` | checks status, claim, blockers and conflicts, then labels, comments and moves to In progress |
-| `gh board move <n> <status>` | `backlog`, `ready`, `in-progress`, `in-review`, or `needs-human` (a flag) |
+| `gh board claim <n> <agent>` | checks status, claim, blockers, conflicts and that the agent has nothing else in progress, then labels, comments and moves to In progress |
+| `gh board move <n> <status>` | `backlog`, `ready`, `in-progress`, `in-review`, or `needs-human` (a flag). Moving back to `ready` or `backlog` releases the claim |
 | `gh board conflicts` | active tasks that can't run at the same time, and why |
 | `gh board link <n> <blocker>...` / `unlink` | native blocked-by relations |
 | `gh board shared` | names active tasks add to the shared package (full) |

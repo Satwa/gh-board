@@ -59,14 +59,19 @@ export function findConflicts(tasks, config) {
 /**
  * Every reason a task can't be claimed now, or [] when it can. `next` and `claim` both use it, so the task `next`
  * suggests is exactly one `claim` accepts. Only work already in progress or in review holds a task back: two ready
- * tasks that collide go to whoever claims first.
+ * tasks that collide go to whoever claims first. With an agent, it also holds one task in progress per agent.
  */
-export function obstacles(task, tasks, config) {
+export function obstacles(task, tasks, config, agent) {
   const open = new Set(tasks.map((t) => t.number));
   const busy = tasks.filter((t) => t.number !== task.number && BUSY.includes(t.status));
   return [
     ...(task.status === 'ready' ? [] : [`status is ${task.status}`]),
     ...(task.agent ? [`already claimed by ${task.agent}`] : []),
+    ...(agent
+      ? tasks
+          .filter((t) => t.number !== task.number && t.agent === agent && t.status === 'in-progress')
+          .map((t) => `${agent} already has #${t.number} in progress: finish it, or move it back to ready`)
+      : []),
     ...task.blockers.filter((n) => open.has(n)).map((n) => `blocked by #${n}`),
     ...busy.flatMap((b) => {
       const reasons = pairReasons(task, b, config);
@@ -82,18 +87,15 @@ export function pickNext(tasks, config) {
 
 /**
  * Who holds a task when two agents claim it at once. `claim` reads then writes, so both may pass the check; after
- * writing, each re-reads the issue and the earliest `agent:` label still present wins (name order breaks a tie).
- * Both sides compute the same answer from the same timeline, so exactly one keeps the task.
+ * writing, each re-reads the issue and the `agent:` label added first wins. "First" is the label's position in the
+ * issue's timeline, not its timestamp: timestamps have one-second precision, so two claims in the same second would
+ * otherwise need a tie-break that can let both win. Both sides read the same timeline, so exactly one keeps the task.
  * @param {string[]} labels the issue's current labels
- * @param {{ label: string, at: string }[]} events label-added events, any order
+ * @param {string[]} added labels of the issue's label-added events, oldest first
  */
-export function claimWinner(labels, events) {
+export function claimWinner(labels, added) {
+  // A label's latest addition counts (it may have been removed and added again); one older than the events read sorts first.
+  const position = (label) => added.lastIndexOf(label);
   const agents = labels.filter((l) => l.startsWith('agent:'));
-  const addedAt = (label) =>
-    events
-      .filter((e) => e.label === label)
-      .map((e) => e.at)
-      .sort()
-      .at(-1) ?? '';
-  return agents.sort((x, y) => addedAt(x).localeCompare(addedAt(y)) || x.localeCompare(y))[0]?.slice(6) ?? null;
+  return agents.sort((x, y) => position(x) - position(y) || x.localeCompare(y))[0]?.slice(6) ?? null;
 }

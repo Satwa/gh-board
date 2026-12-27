@@ -66,13 +66,13 @@ function claim(config, n, agent) {
   if (!agent || !/^[\w.-]+$/.test(agent)) throw new Error('agent name expected (letters, digits, . _ -)');
   const tasks = openTasks(config);
   const task = tasks.find((t) => t.number === n);
-  const why = task ? obstacles(task, tasks, config) : ['not an open issue'];
+  const why = task ? obstacles(task, tasks, config, agent) : ['not an open issue'];
   if (why.length) return fail(`cannot claim #${n}:\n  ${why.join('\n  ')}`);
   const label = `agent:${agent}`;
   gh('label', 'create', label, '--color', 'cccccc', '--force');
   gh('issue', 'edit', String(n), '--add-label', label);
   const after = issue(n);
-  const winner = claimWinner(after.labels, after.events);
+  const winner = claimWinner(after.labels, after.added);
   if (winner !== agent) {
     gh('issue', 'edit', String(n), '--remove-label', label);
     return fail(`cannot claim #${n}: ${winner} claimed it at the same time`);

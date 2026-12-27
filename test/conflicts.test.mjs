@@ -65,14 +65,27 @@ test('next picks the highest priority, then the oldest, claimable task', () => {
   assert.equal(pickNext([task(1, [], { status: 'backlog' })], light), null);
 });
 
-test('a simultaneous claim goes to the earliest agent label still present', () => {
-  const events = [
-    { label: 'agent:zed', at: '2026-12-27T10:00:01Z' },
-    { label: 'agent:ada', at: '2026-12-27T10:00:02Z' },
-  ];
-  assert.equal(claimWinner(['agent:ada', 'agent:zed', 'area:app'], events), 'zed');
-  assert.equal(claimWinner(['agent:ada'], events), 'ada', 'a removed label no longer counts');
-  const tie = events.map((e) => ({ ...e, at: '2026-12-27T10:00:00Z' }));
-  assert.equal(claimWinner(['agent:zed', 'agent:ada'], tie), 'ada', 'name order breaks a tie');
-  assert.equal(claimWinner(['area:app'], events), null);
+test('a simultaneous claim goes to the agent label added first in the timeline', () => {
+  assert.equal(claimWinner(['agent:ada', 'agent:zed', 'area:app'], ['area:app', 'agent:zed', 'agent:ada']), 'zed');
+  assert.equal(claimWinner(['agent:ada'], ['agent:zed', 'agent:ada']), 'ada', 'a removed label no longer counts');
+  assert.equal(claimWinner(['agent:ada', 'agent:zed'], ['agent:ada', 'agent:zed', 'agent:ada']), 'zed', 'a label added again counts from its latest addition');
+  assert.equal(claimWinner(['agent:ada', 'agent:zed'], ['agent:zed']), 'ada', 'a label older than the events read was there first');
+  assert.equal(claimWinner(['area:app'], []), null);
+});
+
+test('both claimants compute the same winner whatever they saw first', () => {
+  // Ada re-reads before Zed writes, so she sees only herself; Zed then sees both, in timeline order.
+  assert.equal(claimWinner(['agent:ada'], ['agent:ada']), 'ada');
+  assert.equal(claimWinner(['agent:ada', 'agent:zed'], ['agent:ada', 'agent:zed']), 'ada');
+  // Same second, Zed's name sorting first must not make him win too: order is position, not name.
+  assert.equal(claimWinner(['agent:zed', 'agent:ada'], ['agent:ada', 'agent:zed']), 'ada');
+});
+
+test('an agent holds one task in progress at a time', () => {
+  const held = task(3, ['x'], { status: 'in-progress', agent: 'ada' });
+  const free = task(5, ['y']);
+  assert.deepEqual(obstacles(free, [held, free], light, 'ada'), ['ada already has #3 in progress: finish it, or move it back to ready']);
+  assert.deepEqual(obstacles(free, [held, free], light, 'bo'), []);
+  assert.deepEqual(obstacles(free, [{ ...held, status: 'in-review' }, free], light, 'ada'), [], 'work in review frees the agent');
+  assert.deepEqual(obstacles(free, [held, free], light), [], 'next, without an agent, ignores it');
 });

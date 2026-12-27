@@ -2,7 +2,7 @@
 // own: it acts as whoever is signed in to gh. `{owner}` and `{repo}` are resolved by gh from GH_REPO or the
 // repository in the current folder.
 import { execFileSync } from 'node:child_process';
-import { statusOf, toTask, NEEDS_HUMAN } from './tasks.mjs';
+import { droppedLabels, statusOf, toTask, NEEDS_HUMAN } from './tasks.mjs';
 
 export const gh = (...args) => execFileSync('gh', args, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'inherit'] });
 
@@ -77,23 +77,25 @@ export function nativeStatuses() {
 }
 
 const ISSUE = `query($owner: String!, $name: String!, $n: Int!) { repository(owner: $owner, name: $name) {
-  issue(number: $n) { id labels(first: 50) { nodes { name } }
+  issue(number: $n) { id labels(first: 50) { nodes { name } } blockedBy(first: 50) { nodes { number } }
     timelineItems(itemTypes: [LABELED_EVENT], last: 50) { nodes { ... on LabeledEvent { createdAt label { name } } } } } } }`;
 
-/** An issue's id, labels and label-added events. */
+/** An issue's id, labels, blockers and the labels its label-added events added, oldest first. */
 export function issue(number) {
   const i = graphql(ISSUE, { n: number }).repository.issue;
   if (!i) throw new Error(`#${number} is not an issue of this repository`);
   return {
     id: i.id,
     labels: i.labels.nodes.map((l) => l.name),
-    events: i.timelineItems.nodes.map((e) => ({ label: e.label.name, at: e.createdAt })),
+    added: i.timelineItems.nodes.map((e) => e.label.name), // oldest first
+    blockers: i.blockedBy.nodes.map((b) => b.number),
   };
 }
 
 /**
  * Set a task's board status. `needs-human` is a flag added on top of the native status; any other status sets the
- * native one and lowers the flag. Closing statuses (Done, Not planned) are never set here: closing the issue does it.
+ * native one and lowers the flag, and ready or backlog also release the claim. Closing statuses (Done, Not planned)
+ * are never set here: closing the issue does it.
  */
 export function move(number, status, config) {
   if (status === NEEDS_HUMAN) return void gh('issue', 'edit', String(number), '--add-label', NEEDS_HUMAN);
@@ -106,7 +108,9 @@ export function move(number, status, config) {
     `mutation($issue: ID!, $status: ID!) { setIssueStatus(input: { issueId: $issue, statusId: $status }) { issue { number } } }`,
     { issue: target.id, status: id },
   );
-  if (target.labels.includes(NEEDS_HUMAN)) gh('issue', 'edit', String(number), '--remove-label', NEEDS_HUMAN);
+  const dropped = droppedLabels(status, target.labels);
+  if (dropped.length) gh('issue', 'edit', String(number), '--remove-label', dropped.join(','));
+  return dropped;
 }
 
 /** Files a pull request changes, all pages. */

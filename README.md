@@ -59,6 +59,8 @@ installed version.
 | `gh board conflicts` | active tasks that can't run at the same time, and why |
 | `gh board link <n> <blocker>...` / `unlink` | native blocked-by relations |
 | `gh board shared` | names active tasks add to the shared package (full) |
+| `gh board phases` | open milestones as phases: progress and the wave being worked on |
+| `gh board phase <milestone> [--gate <n>]` | a phase's waves from blocked-by; `--gate` makes issue n hold the whole phase |
 | `gh board labels` | create or update the labels, check the native statuses exist |
 | `gh board init` | write the settings and GitHub files |
 | `gh board guide` | print the working agreement for this project |
@@ -94,7 +96,8 @@ Light fits a small app built by a few agents in a day. Full fits a monorepo whos
   "statuses": { "ready": "Todo" },
   "contractLayers": ["domain types", "API types", "DB schema"],
   "shared": { "package": "packages/shared" },
-  "catalog": { "path": "packages/copy/src/messages.ts" }
+  "catalog": { "path": "packages/copy/src/messages.ts" },
+  "phases": true
 }
 ```
 
@@ -109,8 +112,32 @@ Light fits a small app built by a few agents in a day. Full fits a monorepo whos
 | `contractLayers` | none | full: the contracts a task can tick |
 | `shared` | none | full: `{ "package": path }` for "Shared additions" |
 | `catalog` | none | full: `{ "path": file }` for "Message keys" |
+| `phases` | `false` | `true`: tasks show their milestone in `list` and the guide explains phases. The phase commands work either way |
 
 Unknown keys and full-only keys on a light board are errors, so a typo never silently does nothing.
+
+## Phases
+
+For work that comes in phases, each a GitHub milestone, often opened by a decision only the decider can take:
+
+```text
+$ gh board phase "Scores" --gate 40
+#41 #42 #43 now blocked by #40
+
+Scores (milestone 2): 0/9 closed
+
+wave 0   #40 needs-human  decide whether to open the scores phase
+wave 1   #41 backlog      import scores
+wave 1   #42 backlog      model key signatures
+wave 1   #43 backlog      answer with a midi keyboard
+wave 2   #44 backlog      draw key signatures
+…
+```
+
+A wave is 1 + the latest wave among an issue's blockers inside the phase, so the order always matches the
+blocked-by relations; nothing to keep in sync by hand. Closed issues keep their wave, blockers outside the phase are
+listed, and a blocked-by cycle is reported. `--gate` blocks every open task that has no blocker in the phase, so the
+whole phase waits on that one issue; it is safe to run again after adding tasks.
 
 ## Review gate
 

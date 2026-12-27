@@ -30,6 +30,7 @@ export function templateVars(config) {
     sharedPackage: config.shared?.package ?? '',
     catalog: full && Boolean(config.catalog),
     catalogPath: config.catalog?.path ?? '',
+    phases: config.phases,
     areas: config.areas.length ? config.areas.map((a) => `\`area:${a}\``).join(' ') : '(none yet)',
   };
 }

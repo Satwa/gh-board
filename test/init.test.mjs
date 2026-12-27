@@ -71,6 +71,10 @@ test('the guide renders for both presets and both merge modes with no marks left
   const light = render(guide, templateVars(resolveConfig({})));
   assert.doesNotMatch(light, /Message keys|size:s/);
   assert.match(render(guide, templateVars(resolveConfig({ merge: 'coordinator' }))), /The coordinator merges/);
+  assert.doesNotMatch(light, /## Phases/);
+  const phased = render(guide, templateVars(resolveConfig({ phases: true })));
+  assert.match(phased, /## Phases/);
+  assert.doesNotMatch(phased, /\{\{[#/]?\w/);
 });
 
 test('labels follow the preset and the areas', () => {

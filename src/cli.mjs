@@ -6,9 +6,10 @@ import { parseArgs } from 'node:util';
 import { CONFIG_PATH, loadConfig, parseConfig, repoRoot, resolveConfig } from './config.mjs';
 import { ACTIVE, claimWinner, findConflicts, obstacles, pickNext } from './conflicts.mjs';
 import { AUTO, HUMAN, reviewGate } from './gate.mjs';
-import { fileAt, gh, issue, move, nativeStatuses, openTasks, prFiles, prLabels } from './github.mjs';
+import { fileAt, gh, issue, move, nativeStatuses, openTasks, phaseIssues, phases, prFiles, prLabels } from './github.mjs';
 import { init } from './init.mjs';
 import { labelsFor } from './labels.mjs';
+import { currentWave, findPhase, gateLinks, waves } from './phases.mjs';
 import { render, templateVars } from './render.mjs';
 import { NEEDS_HUMAN } from './tasks.mjs';
 
@@ -24,6 +25,9 @@ const USAGE = `gh board <command>
   link <n> <blocker>...         mark #n as blocked by other issues (native blocked-by)
   unlink <n> <blocker>...       remove those blocked-by relations
   shared                        names active tasks add to the shared package (full preset)
+  phases                        open milestones as phases: progress, and the wave being worked on
+  phase <milestone> [--gate <n>]
+                                one phase's waves, computed from blocked-by; --gate makes issue n hold the whole phase
   labels                        create or update the labels, and check the native statuses exist
   init [--preset light|full] [--decider <name>] [--force]
                                 write ${CONFIG_PATH}, the issue forms, the PR template and the review-gate workflow
@@ -52,6 +56,7 @@ function list(config) {
         t.rank !== 1 && `[${t.rank === 0 ? 'high' : 'low'}]`,
         t.layers.length && `[contract: ${t.layers.join(', ')}]`,
         waiting.length && `[blocked by ${waiting.join(', ')}]`,
+        t.phase && `[phase: ${t.phase}]`,
       ].filter(Boolean);
       console.log(`${status.padEnd(12)} #${t.number} ${t.title}${notes.length ? `  ${notes.join(' ')}` : ''}`);
     }
@@ -87,6 +92,40 @@ function labels(config) {
     fail(`native statuses missing in this repository: ${missing.join(', ')}. Rename them in board.json "statuses" or in the repository's issue settings.`);
 }
 
+function listPhases(config) {
+  const all = phases();
+  if (!all.length) return void console.log('no open milestones: create one per phase');
+  for (const p of all) {
+    const issues = phaseIssues(p.number, config);
+    const { wave } = waves(issues);
+    const now = currentWave(issues, wave);
+    const working = issues.filter((i) => i.open && wave.get(i.number) === now).map((i) => `#${i.number}`);
+    const progress = `${p.closed}/${p.open + p.closed} closed`;
+    const due = p.dueOn ? `  due ${p.dueOn.slice(0, 10)}` : '';
+    console.log(`${p.title}  ${progress}${now === null ? '' : `  wave ${now}: ${working.join(' ')}`}${due}`);
+  }
+}
+
+function showPhase(config, nameOrNumber, gateIssue) {
+  if (!nameOrNumber) throw new Error('milestone title or number expected');
+  const phase = findPhase(phases(), nameOrNumber);
+  if (!phase) throw new Error(`no open milestone "${nameOrNumber}"`);
+  let issues = phaseIssues(phase.number, config);
+  if (gateIssue !== undefined) {
+    const gate = number(gateIssue, 'gate issue number');
+    const links = gateLinks(issues, gate);
+    for (const n of links) gh('issue', 'edit', String(n), '--add-blocked-by', String(gate));
+    console.log(links.length ? `${links.map((n) => `#${n}`).join(' ')} now blocked by #${gate}\n` : `the phase already waits on #${gate}\n`);
+    issues = phaseIssues(phase.number, config);
+  }
+  const { wave, cycle, outside } = waves(issues);
+  console.log(`${phase.title} (milestone ${phase.number}): ${phase.closed}/${phase.open + phase.closed} closed${phase.description ? `\n${phase.description}` : ''}\n`);
+  const byWave = [...issues].sort((a, b) => wave.get(a.number) - wave.get(b.number) || a.number - b.number);
+  for (const i of byWave) console.log(`wave ${String(wave.get(i.number)).padEnd(3)} #${i.number} ${i.open ? i.status.padEnd(12) : '✓'.padEnd(12)} ${i.title}`);
+  for (const o of outside) console.log(`#${o.number} also waits on #${o.blocker}, outside the phase`);
+  if (cycle.length) fail(`blocked-by cycle through ${cycle.map((n) => `#${n}`).join(', ')}: waves are wrong until it is broken`);
+}
+
 function gate(pr, base) {
   // Read the settings from the base branch, so a pull request can't loosen the rules that judge it.
   const text = base ? fileAt(CONFIG_PATH, base) : null;
@@ -109,6 +148,7 @@ function main(argv) {
       decider: { type: 'string' },
       force: { type: 'boolean', default: false },
       base: { type: 'string' },
+      gate: { type: 'string' },
       help: { type: 'boolean', short: 'h', default: false },
     },
   });
@@ -156,6 +196,10 @@ function main(argv) {
     }
     case 'labels':
       return labels(config);
+    case 'phases':
+      return listPhases(config);
+    case 'phase':
+      return showPhase(config, args.join(' ') || undefined, values.gate);
     case 'guide':
       return void console.log(render(readFileSync(join(HERE, '..', 'BOARD.md'), 'utf8'), templateVars(config)));
     default:

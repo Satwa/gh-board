@@ -35,3 +35,10 @@ test('full-only rules are refused on light', () => {
 test('wrong value types are refused', () => {
   assert.throws(() => resolveConfig({ areas: 'app' }), /"areas" must be an array/);
 });
+
+test('phases is an opt-in flag on either preset', () => {
+  assert.equal(resolveConfig({}).phases, false);
+  assert.equal(resolveConfig({ phases: true }).phases, true);
+  assert.equal(resolveConfig({ preset: 'full', phases: true }).phases, true);
+  assert.throws(() => resolveConfig({ phases: 'yes' }), /"phases" must be a boolean/);
+});

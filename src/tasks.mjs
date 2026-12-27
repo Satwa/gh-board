@@ -86,5 +86,6 @@ export function toTask(issue, config) {
     shared: full && config.shared ? sharedAdditions(issue.body) : [],
     messageKeys: full && config.catalog ? messageKeys(issue.body) : [],
     blockers: issue.blockedBy.nodes.map((b) => b.number),
+    phase: config.phases ? (issue.milestone?.title ?? null) : null,
   };
 }

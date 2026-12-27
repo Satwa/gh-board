@@ -69,3 +69,10 @@ test('an issue becomes a task', () => {
   assert.deepEqual(t.blockers, [3]);
   assert.deepEqual(toTask(issue, light).shared, [], 'light ignores shared additions');
 });
+
+test('a task carries its milestone as phase only when phases are on', () => {
+  const issue = { id: 'I_2', number: 8, title: 't', body: '', status: null, milestone: { title: 'Scores' }, labels: { nodes: [] }, blockedBy: { nodes: [] } };
+  assert.equal(toTask(issue, resolveConfig({ phases: true })).phase, 'Scores');
+  assert.equal(toTask(issue, light).phase, null);
+  assert.equal(toTask({ ...issue, milestone: null }, resolveConfig({ phases: true })).phase, null);
+});

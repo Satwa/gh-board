@@ -2,7 +2,7 @@
 // own: it acts as whoever is signed in to gh. `{owner}` and `{repo}` are resolved by gh from GH_REPO or the
 // repository in the current folder.
 import { execFileSync } from 'node:child_process';
-import { toTask, NEEDS_HUMAN } from './tasks.mjs';
+import { statusOf, toTask, NEEDS_HUMAN } from './tasks.mjs';
 
 export const gh = (...args) => execFileSync('gh', args, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'inherit'] });
 
@@ -15,7 +15,7 @@ const OPEN_ISSUES = `query($owner: String!, $name: String!, $after: String) {
   repository(owner: $owner, name: $name) {
     issues(states: OPEN, first: 100, after: $after) {
       pageInfo { hasNextPage endCursor }
-      nodes { id number title body status { name }
+      nodes { id number title body status { name } milestone { title }
         labels(first: 50) { nodes { name } }
         blockedBy(first: 50) { nodes { number } } } } } }`;
 
@@ -29,6 +29,44 @@ export function openTasks(config) {
     after = page.pageInfo.hasNextPage ? page.pageInfo.endCursor : undefined;
   } while (after);
   return tasks;
+}
+
+/** Open milestones as phases: due date first (none last), then milestone number. */
+export function phases() {
+  const { repository } = graphql(`query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) {
+    milestones(states: OPEN, first: 100) { nodes { number title description dueOn
+      open: issues(states: OPEN) { totalCount } closed: issues(states: CLOSED) { totalCount } } } } }`);
+  return repository.milestones.nodes
+    .map((m) => ({ number: m.number, title: m.title, description: m.description ?? '', dueOn: m.dueOn, open: m.open.totalCount, closed: m.closed.totalCount }))
+    .sort((a, b) => (a.dueOn ?? '9999').localeCompare(b.dueOn ?? '9999') || a.number - b.number);
+}
+
+const PHASE_ISSUES = `query($owner: String!, $name: String!, $n: Int!, $after: String) {
+  repository(owner: $owner, name: $name) { milestone(number: $n) {
+    issues(first: 100, after: $after, states: [OPEN, CLOSED]) {
+      pageInfo { hasNextPage endCursor }
+      nodes { number title state status { name } labels(first: 50) { nodes { name } }
+        blockedBy(first: 50) { nodes { number state } } } } } } }`;
+
+/** Every issue of a phase, open and closed, page by page. */
+export function phaseIssues(milestone, config) {
+  const issues = [];
+  let after;
+  do {
+    const page = graphql(PHASE_ISSUES, after ? { n: milestone, after } : { n: milestone }).repository.milestone.issues;
+    for (const i of page.nodes) {
+      const open = i.state === 'OPEN';
+      issues.push({
+        number: i.number,
+        title: i.title,
+        open,
+        status: open ? statusOf(i.status?.name, i.labels.nodes.map((l) => l.name), config.statuses) : 'closed',
+        blockers: i.blockedBy.nodes.map((b) => ({ number: b.number, open: b.state === 'OPEN' })),
+      });
+    }
+    after = page.pageInfo.hasNextPage ? page.pageInfo.endCursor : undefined;
+  } while (after);
+  return issues;
 }
 
 /** Native statuses the repository offers, by name. */

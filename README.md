@@ -22,6 +22,9 @@ GitHub's native issue status (Backlog, Todo, In progress, In review).
 gh extension install Satwa/gh-board --pin v1.0.0
 ```
 
+The repository is private: installing needs a gh session that can read it, and only repositories owned by the same
+account can use the review-gate action (its Actions access is set to the owner's repositories).
+
 A pinned extension doesn't upgrade on its own: to move to a newer version, `gh extension remove board` and install
 again with the new `--pin`.
 

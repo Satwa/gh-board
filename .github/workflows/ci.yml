@@ -1,0 +1,25 @@
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test
+      - name: gh board runs as an extension
+        run: ./gh-board help
+      - name: init writes valid YAML for both presets
+        run: |
+          for preset in light full; do
+            dir="$(mktemp -d)" && git -C "$dir" init -q
+            (cd "$dir" && "$GITHUB_WORKSPACE/gh-board" init --preset "$preset")
+            ruby -ryaml -e 'ARGV.each { |f| YAML.safe_load(File.read(f)) }' "$dir"/.github/ISSUE_TEMPLATE/*.yml "$dir"/.github/workflows/*.yml
+          done

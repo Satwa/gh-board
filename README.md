@@ -19,11 +19,12 @@ Needs [gh](https://cli.github.com) 2.97 or later, signed in, and Node.js 22 or l
 GitHub's native issue status (Backlog, Todo, In progress, In review).
 
 ```bash
-gh extension install Satwa/gh-board --pin v1.0.0
+gh extension install Satwa/gh-board --pin v1.1.0
 ```
 
-The repository is private: installing needs a gh session that can read it, and only repositories owned by the same
-account can use the review-gate action (its Actions access is set to the owner's repositories).
+From a private copy (a private fork, or this repository while it is private), installing needs a gh session that
+can read it, and other repositories can use its review-gate action only if its Actions access allows them (Settings →
+Actions → General → Access).
 
 A pinned extension doesn't upgrade on its own: to move to a newer version, `gh extension remove board` and install
 again with the new `--pin`.

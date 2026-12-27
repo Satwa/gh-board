@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { presetDefaults, resolveConfig } from '../src/config.mjs';
+import { parseConfig, presetDefaults, resolveConfig } from '../src/config.mjs';
 
 test('defaults: light, decider-merged, standard native statuses, settings always human', () => {
   const c = resolveConfig({});
@@ -41,4 +41,8 @@ test('phases is an opt-in flag on either preset', () => {
   assert.equal(resolveConfig({ phases: true }).phases, true);
   assert.equal(resolveConfig({ preset: 'full', phases: true }).phases, true);
   assert.throws(() => resolveConfig({ phases: 'yes' }), /"phases" must be a boolean/);
+});
+
+test('broken JSON names the settings file', () => {
+  assert.throws(() => parseConfig('{ "preset": '), /^Error: \.github\/board\.json is not valid JSON/);
 });

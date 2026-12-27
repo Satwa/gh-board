@@ -31,7 +31,7 @@ Done. Don't assign people to tasks: GitHub moves an assigned issue back to Todo.
    Update the issue first and claim again only if `gh board conflicts` stays clean.
 4. **Pull request.** Conventional Commits title (`feat(app): add the share sheet`), the template filled, `Closes #<n>`,
    then `gh board move <n> in-review`. Fill **Not verified** with what you could not check yourself.
-5. **Merge.** Checks green and one review. {{#if mergeByDecider}}{{decider}} merges every pull request: agents never merge.{{/if}}{{#if mergeByCoordinator}}The coordinator merges once the checks and its review pass; {{decider}} approves `review:human` pull requests first.{{/if}}
+5. **Merge.** Checks green and one review. {{#if mergeByDecider}}{{Decider}} merges every pull request: agents never merge.{{/if}}{{#if mergeByCoordinator}}The coordinator merges once the checks and its review pass; {{decider}} approves `review:human` pull requests first.{{/if}}
 
 Every follow-up you mention in a pull request or a report becomes an issue (Backlog, usually `priority:low`).
 

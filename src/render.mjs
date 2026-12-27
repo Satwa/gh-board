@@ -19,6 +19,7 @@ export function templateVars(config) {
   const layers = full ? config.contractLayers : [];
   return {
     decider: config.decider,
+    Decider: config.decider.charAt(0).toUpperCase() + config.decider.slice(1), // at the start of a sentence
     full,
     light: !full,
     mergeByDecider: config.merge === 'decider',

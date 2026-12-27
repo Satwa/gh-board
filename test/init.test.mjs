@@ -75,6 +75,7 @@ test('the guide renders for both presets and both merge modes with no marks left
   const phased = render(guide, templateVars(resolveConfig({ phases: true })));
   assert.match(phased, /## Phases/);
   assert.doesNotMatch(phased, /\{\{[#/]?\w/);
+  assert.match(light, /The product owner merges every pull request/, 'a sentence never starts in lower case');
 });
 
 test('labels follow the preset and the areas', () => {

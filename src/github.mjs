@@ -4,7 +4,21 @@
 import { execFileSync } from 'node:child_process';
 import { droppedLabels, statusOf, toTask, NEEDS_HUMAN } from './tasks.mjs';
 
-export const gh = (...args) => execFileSync('gh', args, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'inherit'] });
+/** What gh said went wrong, without the command line (which holds whole GraphQL queries). */
+export function ghFailure(stderr, fallback = 'gh failed') {
+  const lines = String(stderr ?? '').split('\n').map((l) => l.trim()).filter(Boolean);
+  const message = lines.length ? lines.slice(0, 3).join('\n') : fallback;
+  // gh can't tell which repository the board is: say how to name it.
+  return /parsing "(owner|repo)"/.test(message) ? `${message}\nRun gh board inside a clone of the project, or set GH_REPO=owner/repo.` : message;
+}
+
+export function gh(...args) {
+  try {
+    return execFileSync('gh', args, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] });
+  } catch (e) {
+    throw new Error(ghFailure(e.stderr, `gh ${args[0]} failed`));
+  }
+}
 
 export function graphql(query, vars = {}) {
   const fields = Object.entries(vars).flatMap(([k, v]) => [typeof v === 'number' ? '-F' : '-f', `${k}=${v}`]);

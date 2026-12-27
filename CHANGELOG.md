@@ -4,11 +4,28 @@ Notable changes to gh board. The format follows [Keep a Changelog](https://keepa
 versions follow [Semantic Versioning](https://semver.org): a new setting or command is a minor version, a change
 that breaks a project's `board.json`, forms or workflow is a major one.
 
-## [Unreleased]
+## [1.1.1] - 2026-12-27
+
+### Fixed
+- The review gate counts `contract` and `needs-human` on the issues a pull request closes, not only on the pull
+  request: a contract task's PR that changed ordinary files was auto-approved.
+- `move <n> ready` (or `backlog`) releases the claim by removing the `agent:` label, so the task is claimable again.
+- `claim` holds one task in progress per agent.
+- Simultaneous claims are settled by timeline order instead of one-second timestamps with a name tie-break, which
+  could let both agents win.
+- Errors show what gh said, without the GraphQL query, and say how to name the repository when gh can't tell.
+- `init` refuses to run outside a git repository; broken JSON in `board.json` names the file.
+- `link` and `unlink` confirm only the relations they changed, and refuse a self-link.
+- `move <n>` without a status lists the statuses; `list` says so when the board is empty; `[contract]` instead of
+  `[contract: contract]` on light boards; the guide no longer starts a sentence in lower case.
+
+### Added
+- `gh board version` and `--version`.
 
 ### Changed
-- README: the install command pins v1.1.0, and the note on private copies no longer assumes this repository is
-  private.
+- The review-gate action and CI use `actions/setup-node@v7` and `actions/checkout@v7` (Node 24).
+- README: the install command pins the latest version, and the note on private copies no longer assumes this
+  repository is private.
 
 ## [1.1.0] - 2026-12-27
 
@@ -35,6 +52,6 @@ that breaks a project's `board.json`, forms or workflow is a major one.
 - Review gate action, `Satwa/gh-board/review-gate@v1`, reading the settings from the pull request's base commit.
 - `init` templates: four-field task form, decision form, PR template with "Not verified", review-gate workflow.
 
-[Unreleased]: https://github.com/Satwa/gh-board/compare/v1.1.0...HEAD
+[1.1.1]: https://github.com/Satwa/gh-board/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/Satwa/gh-board/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/Satwa/gh-board/releases/tag/v1.0.0

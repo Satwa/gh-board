@@ -19,7 +19,7 @@ Needs [gh](https://cli.github.com) 2.97 or later, signed in, and Node.js 22 or l
 GitHub's native issue status (Backlog, Todo, In progress, In review).
 
 ```bash
-gh extension install Satwa/gh-board --pin v1.1.0
+gh extension install Satwa/gh-board --pin v1.1.1
 ```
 
 From a private copy (a private fork, or this repository while it is private), installing needs a gh session that

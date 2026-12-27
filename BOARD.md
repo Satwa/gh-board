@@ -22,7 +22,7 @@ Done. Don't assign people to tasks: GitHub moves an assigned issue back to Todo.
 
 ## A task's life
 
-1. **Frame.** Fill the task form: Goal, Out of scope, **Touches** (the path globs the task may change), Acceptance{{#if full}}, plus the contract, shared-name and message-key fields the form asks for{{/if}}.
+1. **Frame.** Fill the task form: Goal, Out of scope, **Touches** (the path globs the task may change), Acceptance{{#if full}}, plus the contract, shared-name and message-key fields the form asks for{{/if}}{{#if light}}, and the `contract` label by hand if the task changes the shared contract{{/if}}.
    Then mark what must close first: `gh board link <n> <blocker>...`. Blockers are a GitHub relationship, never text in the body.
 2. **Claim.** `gh board next` names the best claimable task, `gh board claim <n> <you>` takes it. Claimable means:
    status `ready`, no `agent:` label, every blocker closed, and no conflict with work in progress or in review.

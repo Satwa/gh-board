@@ -52,6 +52,20 @@ Then edit `board.json`, run `gh board init --force` to regenerate the forms from
 first task.* The guide is the working agreement, rendered for this project's settings and always matching the
 installed version.
 
+### The first task
+
+New issues start in Backlog. File one with the task form (on GitHub, or `gh issue create --template task.yml`),
+then make it claimable and take it:
+
+```bash
+gh board move 1 ready
+gh board next
+gh board claim 1 agent-a
+```
+
+On a light board, a task that changes the shared contract gets the `contract` label by hand
+(`gh issue edit 1 --add-label contract`); on a full board, tick the layers in the form's "Contract changes".
+
 ## Commands
 
 | Command | Does |
@@ -80,7 +94,7 @@ closed, and it doesn't collide with anything in progress or in review.
 | Native status, `needs-human` flag, priorities, areas | ✓ | ✓ |
 | Blocked-by relations | ✓ | ✓ |
 | **Touches** overlaps | ✓ | ✓ |
-| Contract | one, the `contract` label | layers, ticked in the form |
+| Contract | one: the `contract` label, added by hand | layers, ticked in the form |
 | Shared names (two tasks adding the same type) | | ✓ |
 | Message catalog compared key by key | | ✓ |
 | Size labels | | ✓ |
@@ -110,7 +124,7 @@ Light fits a small app built by a few agents in a day. Full fits a monorepo whos
 | `preset` | `light` | `light` or `full` |
 | `decider` | `the product owner` | who decides: shown in labels, forms and the guide |
 | `merge` | `decider` | who merges: `decider` (every PR) or `coordinator` (a coordinating agent, after checks and its review; the decider still approves `review:human`) |
-| `areas` | `[]` | `area:<name>` labels |
+| `areas` | `[]` (`init` writes `core`, `app`, `docs` to start from) | `area:<name>` labels |
 | `humanPaths` | `{}` | glob → reason: changing a matching file needs the decider. `.github/board.json` and `.github/workflows/**` always do |
 | `statuses` | Backlog, Todo, In progress, In review | native status names, if the repository renamed them |
 | `contractLayers` | none | full: the contracts a task can tick |

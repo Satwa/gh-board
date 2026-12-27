@@ -48,6 +48,22 @@ Two open tasks can't run at the same time when:
 Only work already in progress or in review holds a task back; between two ready tasks, the first to claim wins.
 Contract work goes first and alone: tasks that need it are blocked by it.
 
+{{#if phases}}
+## Phases
+
+A phase is a GitHub milestone: a group of tasks that ships together, opened with a decision issue when {{decider}}
+has to agree to it first. Order inside a phase comes only from blocked-by relations; never write waves by hand.
+
+- `gh board phases`: every open phase, its progress and the wave being worked on.
+- `gh board phase <milestone>`: the phase's waves. A wave is 1 + the latest wave among an issue's blockers in the
+  phase, so wave 0 can start now and each later wave starts as its blockers close.
+- `gh board phase <milestone> --gate <decision>`: the decision issue holds the whole phase. Every task with no
+  blocker in the phase gets blocked by it; run it again after adding tasks.
+
+To open a phase: create the milestone (`gh api repos/{owner}/{repo}/milestones -f title="<name>" -f description="<goal>"`),
+file the decision issue and the tasks in it, link their blockers, then gate it.
+
+{{/if}}
 ## When {{decider}} is needed
 
 Open a decision issue (the Decision form): the question in one line, 2–3 options with your recommendation first, what

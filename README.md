@@ -143,3 +143,7 @@ node --test
 
 No dependencies: Node's test runner, `node:util` for flags, and `gh` for every GitHub call. Tests use made-up
 projects only.
+
+## License
+
+[MIT](LICENSE)

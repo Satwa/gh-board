@@ -1,6 +1,7 @@
 {
   "name": "gh-board",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "description": "GitHub Issues as a kanban for AI agents, on GitHub's native issue status",
   "engines": { "node": ">=22" },

@@ -1,0 +1,8 @@
+{
+  "name": "gh-board",
+  "private": true,
+  "type": "module",
+  "description": "GitHub Issues as a kanban for AI agents, on GitHub's native issue status",
+  "engines": { "node": ">=22" },
+  "scripts": { "test": "node --test" }
+}

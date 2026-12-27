@@ -8,9 +8,10 @@ that breaks a project's `board.json`, forms or workflow is a major one.
 
 ### Fixed
 - The review gate counts `contract` and `needs-human` on the issues a pull request closes, not only on the pull
-  request: a contract task's PR that changed ordinary files was auto-approved.
+  request: a contract task's PR that changed ordinary files was auto-approved. A closing issue the gate can't read
+  means `review:human`, never an auto-approval. The workflow needs to read issues: the `init` template already
+  grants `issues: write`, so projects made with it change nothing; a workflow without it fails instead of guessing.
 - `move <n> ready` (or `backlog`) releases the claim by removing the `agent:` label, so the task is claimable again.
-- `claim` holds one task in progress per agent.
 - Simultaneous claims are settled by timeline order instead of one-second timestamps with a name tie-break, which
   could let both agents win.
 - Errors show what gh said, without the GraphQL query, and say how to name the repository when gh can't tell.

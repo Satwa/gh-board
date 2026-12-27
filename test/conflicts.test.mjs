@@ -80,12 +80,3 @@ test('both claimants compute the same winner whatever they saw first', () => {
   // Same second, Zed's name sorting first must not make him win too: order is position, not name.
   assert.equal(claimWinner(['agent:zed', 'agent:ada'], ['agent:ada', 'agent:zed']), 'ada');
 });
-
-test('an agent holds one task in progress at a time', () => {
-  const held = task(3, ['x'], { status: 'in-progress', agent: 'ada' });
-  const free = task(5, ['y']);
-  assert.deepEqual(obstacles(free, [held, free], light, 'ada'), ['ada already has #3 in progress: finish it, or move it back to ready']);
-  assert.deepEqual(obstacles(free, [held, free], light, 'bo'), []);
-  assert.deepEqual(obstacles(free, [{ ...held, status: 'in-review' }, free], light, 'ada'), [], 'work in review frees the agent');
-  assert.deepEqual(obstacles(free, [held, free], light), [], 'next, without an agent, ignores it');
-});

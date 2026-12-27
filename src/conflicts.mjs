@@ -59,19 +59,14 @@ export function findConflicts(tasks, config) {
 /**
  * Every reason a task can't be claimed now, or [] when it can. `next` and `claim` both use it, so the task `next`
  * suggests is exactly one `claim` accepts. Only work already in progress or in review holds a task back: two ready
- * tasks that collide go to whoever claims first. With an agent, it also holds one task in progress per agent.
+ * tasks that collide go to whoever claims first.
  */
-export function obstacles(task, tasks, config, agent) {
+export function obstacles(task, tasks, config) {
   const open = new Set(tasks.map((t) => t.number));
   const busy = tasks.filter((t) => t.number !== task.number && BUSY.includes(t.status));
   return [
     ...(task.status === 'ready' ? [] : [`status is ${task.status}`]),
     ...(task.agent ? [`already claimed by ${task.agent}`] : []),
-    ...(agent
-      ? tasks
-          .filter((t) => t.number !== task.number && t.agent === agent && t.status === 'in-progress')
-          .map((t) => `${agent} already has #${t.number} in progress: finish it, or move it back to ready`)
-      : []),
     ...task.blockers.filter((n) => open.has(n)).map((n) => `blocked by #${n}`),
     ...busy.flatMap((b) => {
       const reasons = pairReasons(task, b, config);

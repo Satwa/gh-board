@@ -137,14 +137,15 @@ export function prContext(pr) {
   const { pullRequest } = graphql(
     `query($owner: String!, $name: String!, $n: Int!) { repository(owner: $owner, name: $name) { pullRequest(number: $n) {
       labels(first: 50) { nodes { name } }
-      closingIssuesReferences(first: 20) { nodes { number labels(first: 50) { nodes { name } } } } } } }`,
+      closingIssuesReferences(first: 50) { totalCount nodes { number labels(first: 50) { nodes { name } } } } } } }`,
     { n: pr },
   ).repository;
   if (!pullRequest) throw new Error(`#${pr} is not a pull request of this repository`);
-  return {
-    labels: pullRequest.labels.nodes.map((l) => l.name),
-    closing: pullRequest.closingIssuesReferences.nodes.map((i) => ({ number: i.number, labels: i.labels.nodes.map((l) => l.name) })),
-  };
+  const refs = pullRequest.closingIssuesReferences;
+  // A reference the token can't see comes back null, and past 50 the rest are unread: both are marked unreadable.
+  const closing = refs.nodes.map((i) => (i ? { number: i.number, labels: i.labels.nodes.map((l) => l.name) } : { number: null, labels: null }));
+  if (refs.totalCount > refs.nodes.length) closing.push({ number: null, labels: null });
+  return { labels: pullRequest.labels.nodes.map((l) => l.name), closing };
 }
 
 /** A file's text at a git ref, or null when it doesn't exist there. */

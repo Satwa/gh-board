@@ -26,12 +26,13 @@ Done. Don't assign people to tasks: GitHub moves an assigned issue back to Todo.
    Then mark what must close first: `gh board link <n> <blocker>...`. Blockers are a GitHub relationship, never text in the body.
 2. **Claim.** `gh board next` names the best claimable task, `gh board claim <n> <you>` takes it. Claimable means:
    status `ready`, no `agent:` label, every blocker closed, and no conflict with work in progress or in review.
-   `claim` re-checks all of it. One task in progress per agent.
+   `claim` re-checks all of it. By convention an agent has one task in progress at a time: the board doesn't check
+   it. To give a task back, `gh board move <n> ready`: it removes your `agent:` label so someone else can claim it.
 3. **Build** on branch `t/<n>-<slug>`, in your own worktree, inside the task's Touches only. Need another path?
    Update the issue first and claim again only if `gh board conflicts` stays clean.
 4. **Pull request.** Conventional Commits title (`feat(app): add the share sheet`), the template filled, `Closes #<n>`,
    then `gh board move <n> in-review`. Fill **Not verified** with what you could not check yourself.
-5. **Merge.** Checks green and one review. {{#if mergeByDecider}}{{decider}} merges every pull request: agents never merge.{{/if}}{{#if mergeByCoordinator}}The coordinator merges once the checks and its review pass; {{decider}} approves `review:human` pull requests first.{{/if}}
+5. **Merge.** Checks green and one review. {{#if mergeByDecider}}{{Decider}} merges every pull request: agents never merge.{{/if}}{{#if mergeByCoordinator}}The coordinator merges once the checks and its review pass; {{decider}} approves `review:human` pull requests first.{{/if}}
 
 Every follow-up you mention in a pull request or a report becomes an issue (Backlog, usually `priority:low`).
 

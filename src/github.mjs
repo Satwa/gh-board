@@ -2,9 +2,23 @@
 // own: it acts as whoever is signed in to gh. `{owner}` and `{repo}` are resolved by gh from GH_REPO or the
 // repository in the current folder.
 import { execFileSync } from 'node:child_process';
-import { statusOf, toTask, NEEDS_HUMAN } from './tasks.mjs';
+import { droppedLabels, statusOf, toTask, NEEDS_HUMAN } from './tasks.mjs';
 
-export const gh = (...args) => execFileSync('gh', args, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'inherit'] });
+/** What gh said went wrong, without the command line (which holds whole GraphQL queries). */
+export function ghFailure(stderr, fallback = 'gh failed') {
+  const lines = String(stderr ?? '').split('\n').map((l) => l.trim()).filter(Boolean);
+  const message = lines.length ? lines.slice(0, 3).join('\n') : fallback;
+  // gh can't tell which repository the board is: say how to name it.
+  return /parsing "(owner|repo)"/.test(message) ? `${message}\nRun gh board inside a clone of the project, or set GH_REPO=owner/repo.` : message;
+}
+
+export function gh(...args) {
+  try {
+    return execFileSync('gh', args, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] });
+  } catch (e) {
+    throw new Error(ghFailure(e.stderr, `gh ${args[0]} failed`));
+  }
+}
 
 export function graphql(query, vars = {}) {
   const fields = Object.entries(vars).flatMap(([k, v]) => [typeof v === 'number' ? '-F' : '-f', `${k}=${v}`]);
@@ -77,23 +91,25 @@ export function nativeStatuses() {
 }
 
 const ISSUE = `query($owner: String!, $name: String!, $n: Int!) { repository(owner: $owner, name: $name) {
-  issue(number: $n) { id labels(first: 50) { nodes { name } }
+  issue(number: $n) { id labels(first: 50) { nodes { name } } blockedBy(first: 50) { nodes { number } }
     timelineItems(itemTypes: [LABELED_EVENT], last: 50) { nodes { ... on LabeledEvent { createdAt label { name } } } } } } }`;
 
-/** An issue's id, labels and label-added events. */
+/** An issue's id, labels, blockers and the labels its label-added events added, oldest first. */
 export function issue(number) {
   const i = graphql(ISSUE, { n: number }).repository.issue;
   if (!i) throw new Error(`#${number} is not an issue of this repository`);
   return {
     id: i.id,
     labels: i.labels.nodes.map((l) => l.name),
-    events: i.timelineItems.nodes.map((e) => ({ label: e.label.name, at: e.createdAt })),
+    added: i.timelineItems.nodes.map((e) => e.label.name), // oldest first
+    blockers: i.blockedBy.nodes.map((b) => b.number),
   };
 }
 
 /**
  * Set a task's board status. `needs-human` is a flag added on top of the native status; any other status sets the
- * native one and lowers the flag. Closing statuses (Done, Not planned) are never set here: closing the issue does it.
+ * native one and lowers the flag, and ready or backlog also release the claim. Closing statuses (Done, Not planned)
+ * are never set here: closing the issue does it.
  */
 export function move(number, status, config) {
   if (status === NEEDS_HUMAN) return void gh('issue', 'edit', String(number), '--add-label', NEEDS_HUMAN);
@@ -106,7 +122,9 @@ export function move(number, status, config) {
     `mutation($issue: ID!, $status: ID!) { setIssueStatus(input: { issueId: $issue, statusId: $status }) { issue { number } } }`,
     { issue: target.id, status: id },
   );
-  if (target.labels.includes(NEEDS_HUMAN)) gh('issue', 'edit', String(number), '--remove-label', NEEDS_HUMAN);
+  const dropped = droppedLabels(status, target.labels);
+  if (dropped.length) gh('issue', 'edit', String(number), '--remove-label', dropped.join(','));
+  return dropped;
 }
 
 /** Files a pull request changes, all pages. */
@@ -114,7 +132,21 @@ export function prFiles(pr) {
   return gh('api', '--paginate', `repos/{owner}/{repo}/pulls/${pr}/files`, '--jq', '.[].filename').split('\n').filter(Boolean);
 }
 
-export const prLabels = (pr) => JSON.parse(gh('pr', 'view', String(pr), '--json', 'labels')).labels.map((l) => l.name);
+/** A pull request's labels, and the issues it closes with their labels. */
+export function prContext(pr) {
+  const { pullRequest } = graphql(
+    `query($owner: String!, $name: String!, $n: Int!) { repository(owner: $owner, name: $name) { pullRequest(number: $n) {
+      labels(first: 50) { nodes { name } }
+      closingIssuesReferences(first: 50) { totalCount nodes { number labels(first: 50) { nodes { name } } } } } } }`,
+    { n: pr },
+  ).repository;
+  if (!pullRequest) throw new Error(`#${pr} is not a pull request of this repository`);
+  const refs = pullRequest.closingIssuesReferences;
+  // A reference the token can't see comes back null, and past 50 the rest are unread: both are marked unreadable.
+  const closing = refs.nodes.map((i) => (i ? { number: i.number, labels: i.labels.nodes.map((l) => l.name) } : { number: null, labels: null }));
+  if (refs.totalCount > refs.nodes.length) closing.push({ number: null, labels: null });
+  return { labels: pullRequest.labels.nodes.map((l) => l.name), closing };
+}
 
 /** A file's text at a git ref, or null when it doesn't exist there. */
 export function fileAt(path, ref) {

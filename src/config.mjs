@@ -93,16 +93,27 @@ export function resolveConfig(raw = {}) {
   };
 }
 
-export const parseConfig = (text) => resolveConfig(JSON.parse(text));
+export function parseConfig(text) {
+  let raw;
+  try {
+    raw = JSON.parse(text);
+  } catch (e) {
+    throw new Error(`${CONFIG_PATH} is not valid JSON: ${e.message}`);
+  }
+  return resolveConfig(raw);
+}
 
-/** The repository root, or the current folder outside a git repository. */
-export function repoRoot(cwd = process.cwd()) {
+/** The repository root, or null outside a git repository. */
+export function gitRoot(cwd = process.cwd()) {
   try {
     return execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
   } catch {
-    return cwd;
+    return null;
   }
 }
+
+/** The repository root, or the current folder outside a git repository. */
+export const repoRoot = (cwd = process.cwd()) => gitRoot(cwd) ?? cwd;
 
 /** Settings of the repository in `cwd`, or the light defaults when it has no board.json yet. */
 export function loadConfig(cwd = process.cwd()) {

@@ -55,6 +55,16 @@ export function statusOf(nativeName, labels, statuses) {
   return Object.keys(statuses).find((s) => statuses[s] === nativeName) ?? 'backlog';
 }
 
+/**
+ * Labels a move takes off: the `needs-human` flag on any other status, and the `agent:` claim when the task goes
+ * back to ready or backlog, since a task nobody works on must be claimable again.
+ */
+export function droppedLabels(status, labels) {
+  if (status === NEEDS_HUMAN) return [];
+  const release = ['ready', 'backlog'].includes(status);
+  return labels.filter((l) => l === NEEDS_HUMAN || (release && l.startsWith('agent:')));
+}
+
 /** 0 = pick first. No priority label means normal. */
 export const rankOf = (labels) => (labels.includes('priority:high') ? 0 : labels.includes('priority:low') ? 2 : 1);
 

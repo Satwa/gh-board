@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { resolveConfig } from '../src/config.mjs';
-import { layersOf, messageKeys, rankOf, section, sharedAdditions, statusOf, tickedLayers, toTask } from '../src/tasks.mjs';
+import { droppedLabels, layersOf, messageKeys, rankOf, section, sharedAdditions, statusOf, tickedLayers, toTask } from '../src/tasks.mjs';
 
 const light = resolveConfig({});
 const full = resolveConfig({ preset: 'full', contractLayers: ['domain types', 'API types'], shared: { package: 'lib/shared' }, catalog: { path: 'lib/copy.ts' } });
@@ -75,4 +75,12 @@ test('a task carries its milestone as phase only when phases are on', () => {
   assert.equal(toTask(issue, resolveConfig({ phases: true })).phase, 'Scores');
   assert.equal(toTask(issue, light).phase, null);
   assert.equal(toTask({ ...issue, milestone: null }, resolveConfig({ phases: true })).phase, null);
+});
+
+test('moving back to ready or backlog releases the claim, any move lowers needs-human', () => {
+  const labels = ['agent:ada', 'needs-human', 'area:app'];
+  assert.deepEqual(droppedLabels('ready', labels), ['agent:ada', 'needs-human']);
+  assert.deepEqual(droppedLabels('backlog', labels), ['agent:ada', 'needs-human']);
+  assert.deepEqual(droppedLabels('in-review', labels), ['needs-human']);
+  assert.deepEqual(droppedLabels('needs-human', labels), []);
 });

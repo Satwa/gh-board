@@ -82,18 +82,15 @@ export function pickNext(tasks, config) {
 
 /**
  * Who holds a task when two agents claim it at once. `claim` reads then writes, so both may pass the check; after
- * writing, each re-reads the issue and the earliest `agent:` label still present wins (name order breaks a tie).
- * Both sides compute the same answer from the same timeline, so exactly one keeps the task.
+ * writing, each re-reads the issue and the `agent:` label added first wins. "First" is the label's position in the
+ * issue's timeline, not its timestamp: timestamps have one-second precision, so two claims in the same second would
+ * otherwise need a tie-break that can let both win. Both sides read the same timeline, so exactly one keeps the task.
  * @param {string[]} labels the issue's current labels
- * @param {{ label: string, at: string }[]} events label-added events, any order
+ * @param {string[]} added labels of the issue's label-added events, oldest first
  */
-export function claimWinner(labels, events) {
+export function claimWinner(labels, added) {
+  // A label's latest addition counts (it may have been removed and added again); one older than the events read sorts first.
+  const position = (label) => added.lastIndexOf(label);
   const agents = labels.filter((l) => l.startsWith('agent:'));
-  const addedAt = (label) =>
-    events
-      .filter((e) => e.label === label)
-      .map((e) => e.at)
-      .sort()
-      .at(-1) ?? '';
-  return agents.sort((x, y) => addedAt(x).localeCompare(addedAt(y)) || x.localeCompare(y))[0]?.slice(6) ?? null;
+  return agents.sort((x, y) => position(x) - position(y) || x.localeCompare(y))[0]?.slice(6) ?? null;
 }

@@ -19,7 +19,7 @@ Needs [gh](https://cli.github.com) 2.97 or later, signed in, and Node.js 22 or l
 GitHub's native issue status (Backlog, Todo, In progress, In review).
 
 ```bash
-gh extension install Satwa/gh-board --pin v1.1.0
+gh extension install Satwa/gh-board --pin v1.1.1
 ```
 
 From a private copy (a private fork, or this repository while it is private), installing needs a gh session that
@@ -59,7 +59,7 @@ installed version.
 | `gh board list` | open tasks by status, with claims, priorities, contracts and open blockers |
 | `gh board next` | the best task to claim now |
 | `gh board claim <n> <agent>` | checks status, claim, blockers and conflicts, then labels, comments and moves to In progress |
-| `gh board move <n> <status>` | `backlog`, `ready`, `in-progress`, `in-review`, or `needs-human` (a flag) |
+| `gh board move <n> <status>` | `backlog`, `ready`, `in-progress`, `in-review`, or `needs-human` (a flag). Moving back to `ready` or `backlog` releases the claim |
 | `gh board conflicts` | active tasks that can't run at the same time, and why |
 | `gh board link <n> <blocker>...` / `unlink` | native blocked-by relations |
 | `gh board shared` | names active tasks add to the shared package (full) |

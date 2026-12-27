@@ -1,0 +1,93 @@
+// Every GitHub read and write goes through the gh CLI, so the board needs no token handling or dependency of its
+// own: it acts as whoever is signed in to gh. `{owner}` and `{repo}` are resolved by gh from GH_REPO or the
+// repository in the current folder.
+import { execFileSync } from 'node:child_process';
+import { toTask, NEEDS_HUMAN } from './tasks.mjs';
+
+export const gh = (...args) => execFileSync('gh', args, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'inherit'] });
+
+export function graphql(query, vars = {}) {
+  const fields = Object.entries(vars).flatMap(([k, v]) => [typeof v === 'number' ? '-F' : '-f', `${k}=${v}`]);
+  return JSON.parse(gh('api', 'graphql', '-f', `query=${query}`, '-F', 'owner={owner}', '-F', 'name={repo}', ...fields)).data;
+}
+
+const OPEN_ISSUES = `query($owner: String!, $name: String!, $after: String) {
+  repository(owner: $owner, name: $name) {
+    issues(states: OPEN, first: 100, after: $after) {
+      pageInfo { hasNextPage endCursor }
+      nodes { id number title body status { name }
+        labels(first: 50) { nodes { name } }
+        blockedBy(first: 50) { nodes { number } } } } } }`;
+
+/** Every open issue as a task, page by page. */
+export function openTasks(config) {
+  const tasks = [];
+  let after;
+  do {
+    const page = graphql(OPEN_ISSUES, after ? { after } : {}).repository.issues;
+    tasks.push(...page.nodes.map((i) => toTask(i, config)));
+    after = page.pageInfo.hasNextPage ? page.pageInfo.endCursor : undefined;
+  } while (after);
+  return tasks;
+}
+
+/** Native statuses the repository offers, by name. */
+export function nativeStatuses() {
+  const { repository } = graphql(`query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) {
+    planningStatuses(first: 20) { nodes { id name } } } }`);
+  return new Map((repository.planningStatuses?.nodes ?? []).map((s) => [s.name, s.id]));
+}
+
+const ISSUE = `query($owner: String!, $name: String!, $n: Int!) { repository(owner: $owner, name: $name) {
+  issue(number: $n) { id labels(first: 50) { nodes { name } }
+    timelineItems(itemTypes: [LABELED_EVENT], last: 50) { nodes { ... on LabeledEvent { createdAt label { name } } } } } } }`;
+
+/** An issue's id, labels and label-added events. */
+export function issue(number) {
+  const i = graphql(ISSUE, { n: number }).repository.issue;
+  if (!i) throw new Error(`#${number} is not an issue of this repository`);
+  return {
+    id: i.id,
+    labels: i.labels.nodes.map((l) => l.name),
+    events: i.timelineItems.nodes.map((e) => ({ label: e.label.name, at: e.createdAt })),
+  };
+}
+
+/**
+ * Set a task's board status. `needs-human` is a flag added on top of the native status; any other status sets the
+ * native one and lowers the flag. Closing statuses (Done, Not planned) are never set here: closing the issue does it.
+ */
+export function move(number, status, config) {
+  if (status === NEEDS_HUMAN) return void gh('issue', 'edit', String(number), '--add-label', NEEDS_HUMAN);
+  const name = config.statuses[status];
+  if (!name) throw new Error(`unknown status "${status}" (use ${[...Object.keys(config.statuses), NEEDS_HUMAN].join(', ')})`);
+  const id = nativeStatuses().get(name);
+  if (!id) throw new Error(`native status "${name}" is not available in this repository`);
+  const target = issue(number);
+  graphql(
+    `mutation($issue: ID!, $status: ID!) { setIssueStatus(input: { issueId: $issue, statusId: $status }) { issue { number } } }`,
+    { issue: target.id, status: id },
+  );
+  if (target.labels.includes(NEEDS_HUMAN)) gh('issue', 'edit', String(number), '--remove-label', NEEDS_HUMAN);
+}
+
+/** Files a pull request changes, all pages. */
+export function prFiles(pr) {
+  return gh('api', '--paginate', `repos/{owner}/{repo}/pulls/${pr}/files`, '--jq', '.[].filename').split('\n').filter(Boolean);
+}
+
+export const prLabels = (pr) => JSON.parse(gh('pr', 'view', String(pr), '--json', 'labels')).labels.map((l) => l.name);
+
+/** A file's text at a git ref, or null when it doesn't exist there. */
+export function fileAt(path, ref) {
+  try {
+    const out = execFileSync('gh', ['api', `repos/{owner}/{repo}/contents/${path}?ref=${ref}`, '--jq', '.content'], {
+      encoding: 'utf8',
+      stdio: ['pipe', 'pipe', 'pipe'],
+    });
+    return Buffer.from(out, 'base64').toString('utf8');
+  } catch (e) {
+    if (/HTTP 404/.test(String(e.stderr))) return null;
+    throw e;
+  }
+}

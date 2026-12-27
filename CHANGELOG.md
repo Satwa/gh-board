@@ -4,6 +4,12 @@ Notable changes to gh board. The format follows [Keep a Changelog](https://keepa
 versions follow [Semantic Versioning](https://semver.org): a new setting or command is a minor version, a change
 that breaks a project's `board.json`, forms or workflow is a major one.
 
+## [Unreleased]
+
+### Changed
+- README: the install command pins v1.1.0, and the note on private copies no longer assumes this repository is
+  private.
+
 ## [1.1.0] - 2026-12-27
 
 ### Added
@@ -29,5 +35,6 @@ that breaks a project's `board.json`, forms or workflow is a major one.
 - Review gate action, `Satwa/gh-board/review-gate@v1`, reading the settings from the pull request's base commit.
 - `init` templates: four-field task form, decision form, PR template with "Not verified", review-gate workflow.
 
+[Unreleased]: https://github.com/Satwa/gh-board/compare/v1.1.0...HEAD
 [1.1.0]: https://github.com/Satwa/gh-board/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/Satwa/gh-board/releases/tag/v1.0.0
